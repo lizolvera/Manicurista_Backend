@@ -395,7 +395,19 @@ export function applyCommand(
         result: 'ok',
         message: `Escenario ${scenario} cargado para el día de prueba ${SCENARIO_DATE}`,
       });
-      return { ...scenarioState(scenario), log, scenario };
+      // El escenario solo reemplaza citas y avisos de demostración; el catálogo y los
+      // datos propios (clientas, diseños, manicuristas, servicios, tiempos) se conservan.
+      const demo = scenarioState(scenario);
+      return {
+        ...demo,
+        clients: old.clients,
+        designs: old.designs,
+        manicurists: old.manicurists,
+        services: old.services,
+        times: old.times,
+        log,
+        scenario,
+      };
     }
     default:
       throw new Error('Acción inválida.');

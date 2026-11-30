@@ -81,6 +81,14 @@ const empty = (): AgendaState => ({
       active: true,
       createdAt: '2026-11-09T18:00:00Z',
     },
+    {
+      id: 'tiempo-045',
+      label: '45 min',
+      duration: 0.75,
+      buffer: 15,
+      active: true,
+      createdAt: '2026-11-09T18:00:00Z',
+    },
   ],
   log: [],
   scenario: '',
@@ -204,11 +212,13 @@ test('el repositorio persiste por colección, conserva agenda y revierte una ope
   assert.ok(
     data.get('bitacora')!.some((r) => r.action === 'intento-rechazado' && r.result === 'error'),
   );
-  // reset-scenario borra la demostración y carga el escenario con ids deterministas.
+  // reset-scenario limpia las citas demo pero conserva el catálogo existente.
   await service.command({ action: 'reset-scenario', payload: { scenario: 'T1' } });
   assert.equal(data.get('citas')!.length, 0);
-  assert.ok(data.get('tiempos')!.some((r) => r._id === 'tiempo-045'));
-  assert.ok(data.get('clientas')!.some((r) => r._id === 'clienta-C01'));
+  assert.deepEqual(data.get('tiempos'), before.get('tiempos'));
+  assert.deepEqual(data.get('clientas'), before.get('clientas'));
+  assert.deepEqual(data.get('servicios'), before.get('servicios'));
+  assert.deepEqual(data.get('manicuristas'), before.get('manicuristas'));
   const afterReset = await service.read();
   assert.equal(afterReset.scenario, 'T1');
   assert.equal(afterReset.appointments.length, 0);
@@ -390,7 +400,7 @@ test('el catálogo de tiempos alimenta la instantánea de la cita', () => {
     action: 'save-time',
     payload: { id: 'tiempo-002', label: '2 horas', duration: 2, buffer: 10, active: true },
   });
-  assert.equal(state.times.length, 2);
+  assert.equal(state.times.length, 3);
   state = apply(state, { action: 'save', payload: appointment({ timeId: 'tiempo-002' }) });
   assert.equal(state.appointments[0].timeId, 'tiempo-002');
   assert.equal(state.appointments[0].duration, 2); // duración tomada del catálogo
@@ -443,14 +453,22 @@ test('escenarios EXP01: T1 vacío, T3/T4 con su cita exacta, reset idempotente y
     totalPrice: 350,
     ...changes,
   });
-  let state = apply(empty(), { action: 'reset-scenario', payload: { scenario: 'T1' } });
+  // El escenario reemplaza citas y avisos, pero conserva el catálogo y las clientas existentes.
+  const base = (): AgendaState => ({
+    ...empty(),
+    clients: [
+      { id: 'clienta-C01', name: 'C01', description: '', createdAt: '2026-11-09T18:00:00Z' },
+      { id: 'clienta-C02', name: 'C02', description: '', createdAt: '2026-11-09T18:00:00Z' },
+    ],
+  });
+  let state = apply(base(), { action: 'reset-scenario', payload: { scenario: 'T1' } });
   assert.equal(state.scenario, 'T1');
   assert.equal(state.appointments.length, 0);
   assert.ok(
     state.log.some((e) => e.action === 'restablecer-escenario' && e.scenario === 'T1' && e.result === 'ok'),
   );
 
-  const t3 = apply(empty(), { action: 'reset-scenario', payload: { scenario: 'T3' } });
+  const t3 = apply(base(), { action: 'reset-scenario', payload: { scenario: 'T3' } });
   assert.deepEqual(
     t3.appointments.map((a) => [a.id, a.client, a.date, a.time, a.duration, a.buffer, a.timeId]),
     [['cita-T3-C01', 'C01', SCENARIO_DATE, '09:00', 0.75, 15, 'tiempo-045']],
@@ -458,7 +476,7 @@ test('escenarios EXP01: T1 vacío, T3/T4 con su cita exacta, reset idempotente y
   const t3again = apply(t3, { action: 'reset-scenario', payload: { scenario: 'T3' } });
   assert.deepEqual(t3again.appointments, t3.appointments); // idempotente
 
-  const t4 = apply(empty(), { action: 'reset-scenario', payload: { scenario: 'T4' } });
+  const t4 = apply(base(), { action: 'reset-scenario', payload: { scenario: 'T4' } });
   assert.deepEqual(
     t4.appointments.map((a) => [a.id, a.time]),
     [['cita-T4-C01', '10:00']],
@@ -503,6 +521,21 @@ test('backend conserva perfiles y datos anteriores durante la migración', () =>
   assert.equal(migrated.appointments[0].deposit, 100);
   assert.equal(migrated.appointments[0].manicurist, '');
   assert.equal(migrated.clients[0].name, 'C01');
+});
+
+test('reset-scenario conserva el catálogo propio y solo reemplaza las citas demo', () => {
+  let state = apply(empty(), {
+    action: 'save-service',
+    payload: { id: 'servicio-extra', name: 'Semipermanente', basePrice: 450, active: true },
+  });
+  state = apply(state, { action: 'reset-scenario', payload: { scenario: 'T3' } });
+  assert.ok(state.services.some((s) => s.id === 'servicio-extra'));
+  assert.equal(state.appointments.length, 1);
+  assert.equal(state.appointments[0].id, 'cita-T3-C01');
+  // Cambiar de escenario tampoco borra el catálogo propio.
+  state = apply(state, { action: 'reset-scenario', payload: { scenario: 'T1' } });
+  assert.ok(state.services.some((s) => s.id === 'servicio-extra'));
+  assert.equal(state.appointments.length, 0);
 });
 
 test('delete-service quita el servicio del catálogo y conserva la copia de las citas', () => {

@@ -505,6 +505,19 @@ test('backend conserva perfiles y datos anteriores durante la migración', () =>
   assert.equal(migrated.clients[0].name, 'C01');
 });
 
+test('delete-service quita el servicio del catálogo y conserva la copia de las citas', () => {
+  let state = apply(empty(), { action: 'save', payload: appointment() });
+  assert.equal(state.appointments[0].service, 'Manicura');
+  state = apply(state, { action: 'delete-service', payload: { id: 'servicio-001' } });
+  assert.equal(state.services.some((s) => s.id === 'servicio-001'), false);
+  assert.equal(state.appointments[0].service, 'Manicura');
+  assert.equal(state.appointments[0].serviceId, 'servicio-001');
+  assert.throws(
+    () => apply(state, { action: 'delete-service', payload: { id: 'servicio-001' } }),
+    /No se encontró el servicio/,
+  );
+});
+
 test('API mantiene sus rutas, errores y CORS sin necesitar Angular ni Atlas en esta prueba', async () => {
   let state = empty();
   const service = {

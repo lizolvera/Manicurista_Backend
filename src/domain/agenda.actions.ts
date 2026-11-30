@@ -23,6 +23,7 @@ export type AgendaCommand =
   | { action: 'save-design'; payload: Design }
   | { action: 'save-manicurist'; payload: Manicurist }
   | { action: 'save-service'; payload: Service }
+  | { action: 'delete-service'; payload: { id: string } }
   | { action: 'save-time'; payload: ServiceTime }
   | { action: 'reset-scenario'; payload: { scenario: ScenarioId } };
 
@@ -364,6 +365,22 @@ export function applyCommand(
       };
       times = [...times.filter((x) => x.id !== t.id), saved];
       // Bookings keep their own duration/buffer snapshot; editing the catalog never rewrites them.
+      break;
+    }
+    case 'delete-service': {
+      const id = command.payload?.id;
+      requireId(id);
+      const target = services.find((s) => s.id === id);
+      if (!target) throw new Error('No se encontró el servicio.');
+      services = services.filter((s) => s.id !== id);
+      // Bookings and designs keep their own snapshot (name, price, time); nothing else is rewritten.
+      record({
+        scenario: old.scenario,
+        action: 'eliminar-servicio',
+        appointmentId: '',
+        result: 'ok',
+        message: `Servicio "${target.name}" eliminado del catálogo.`,
+      });
       break;
     }
     case 'reset-scenario': {

@@ -57,11 +57,11 @@ npm start
 
 Las reglas de dominio son autónomas y obligatorias en el servidor. El frontend conserva validación y reglas equivalentes para su modo local; no hay importaciones entre ambas aplicaciones. Una futura modificación de reglas debe acompañarse de comprobaciones de compatibilidad.
 
-En Render selecciona Root Directory `backend`, construcción `npm ci --include=dev && npm run build`, inicio `npm start`, salud `/api/health`. El archivo `render.yaml` de la raíz contiene esas opciones.
+En Render selecciona Root Directory `backend`, construcción `npm ci --include=dev && npm run build`, inicio `npm start`, salud `/api/health`.
 
 El alcance sigue siendo una agenda compartida de demostración sin autenticación. Solo datos ficticios; no se procesa dinero ni se envían mensajes automáticamente.
 
-La versión actual utiliza las siete colecciones (incluida `bitacora` para el experimento EXP01) y conserva `agenda` sin migrarla ni sobrescribirla. Consulta `../docs/COMPROBAR_ATLAS.md`. La colección interna `_control` coordina los comandos simultáneos.
+La versión actual utiliza las siete colecciones (incluida `bitacora` para el experimento EXP01) y conserva `agenda` sin migrarla ni sobrescribirla. La colección interna `_control` coordina los comandos simultáneos.
 
 ## Experimento EXP01
 
